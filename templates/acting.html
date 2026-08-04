@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acting AI Portal - Studio</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --studio-red: #ff4d6d;
+            --glass: rgba(255,255,255,0.05);
+            --accent: #00e5ff;
+            --bg-dark: #0a0a0c;
+            --card-bg: #161b22;
+        }
+        * { box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: radial-gradient(circle at top right, #1a1a2e, var(--bg-dark)); color: white; margin: 0; display: flex; min-height: 100vh; }
+        .sidebar { width: 80px; background: rgba(0,0,0,0.6); backdrop-filter: blur(15px); border-right: 1px solid rgba(255,255,255,0.05); display: flex; flex-direction: column; align-items: center; padding-top: 30px; gap: 30px; position: sticky; top: 0; height: 100vh; }
+        .side-icon { font-size: 1.5rem; opacity: 0.5; cursor: pointer; transition: 0.3s; text-decoration: none; }
+        .side-icon:hover { opacity: 1; color: var(--accent); transform: scale(1.1); }
+        .portal-container { flex: 1; padding: 40px; overflow-y: auto; }
+        .back-btn { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); text-decoration: none; font-weight: bold; margin-bottom: 20px; transition: 0.3s; }
+        .back-btn:hover { transform: translateX(-5px); }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 40px; }
+        .level-badge { background: rgba(0,229,255,0.1); padding: 12px 25px; border-radius: 20px; border: 1px solid var(--accent); display: flex; align-items: center; gap: 12px; }
+        #lang-select, #task-calendar { background: #222; color: var(--accent); border: 1px solid #444; padding: 8px 15px; border-radius: 10px; cursor: pointer; outline: none; font-weight: bold; }
+        .grid-layout { display: grid; grid-template-columns: 2fr 1fr; gap: 30px; }
+        .feature-card { background: var(--card-bg); border-radius: 30px; border: 1px solid rgba(255,255,255,0.05); padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); margin-bottom: 30px; position: relative; }
+        .lock-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.92); backdrop-filter: blur(10px); z-index: 100; display: none; flex-direction: column; align-items: center; justify-content: center; border-radius: 30px; text-align: center; padding: 20px; }
+        .video-feed-container { width: 100%; height: 450px; background: #000; border-radius: 25px; position: relative; overflow: hidden; border: 1px solid #333; }
+        /* Camera feed — mirrored */
+        #camera-feed { width: 100%; height: 100%; object-fit: cover; display: none; transform: scaleX(-1); }
+        /* Overlays on camera */
+        .cam-top-left { position: absolute; top: 20px; left: 20px; z-index: 10; }
+        .cam-top-right { position: absolute; top: 20px; right: 20px; z-index: 10; }
+        .cam-top-center { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 10; }
+        .badge-pill { padding: 8px 16px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.8px; background: rgba(0,0,0,0.85); border: 1px solid; display: inline-flex; align-items: center; gap: 6px; }
+        .badge-score { color: var(--studio-red); border-color: rgba(255,77,109,0.5); transition: color 0.3s, border-color 0.3s; }
+        .badge-score.good { color: #00ffcc; border-color: rgba(0,255,204,0.5); }
+        .badge-score.mid  { color: #ffcc00; border-color: rgba(255,204,0,0.5); }
+        .badge-ai { color: #00ffcc; border-color: rgba(0,255,204,0.3); }
+        .badge-rec { color: #ff4d6d; border-color: rgba(255,77,109,0.4); }
+        .badge-rec::before { content:''; width:8px; height:8px; background:#ff4d6d; border-radius:50%; animation: blink 1s infinite; }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+        /* Mic overlay */
+        #mic-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.72); z-index: 5; }
+        .mic-btn { width: 72px; height: 72px; background: var(--studio-red); border-radius: 50%; display: flex; justify-content: center; align-items: center; cursor: pointer; box-shadow: 0 10px 25px rgba(255,77,109,0.4); font-size: 1.6rem; transition: 0.3s; }
+        .mic-btn:hover { transform: scale(1.08); }
+        .mic-active { animation: pulse 1.2s infinite; background: #e00; }
+        @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(255,77,109,0.7)} 70%{box-shadow:0 0 0 18px rgba(255,77,109,0)} 100%{box-shadow:0 0 0 0 rgba(255,77,109,0)} }
+        #live-transcript { color: var(--accent); font-style: italic; font-size: 0.9rem; max-width: 80%; text-align: center; margin-top: 12px; min-height: 22px; }
+        /* Stats */
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .stat-box { background: rgba(255,255,255,0.025); padding: 15px; border-radius: 18px; text-align: center; border: 1px solid rgba(255,255,255,0.06); transition: 0.3s; }
+        .stat-box:hover { border-color: rgba(0,229,255,0.25); }
+        .script-box { background: rgba(0,0,0,0.4); padding: 22px; border-radius: 18px; border-left: 5px solid var(--studio-red); margin: 18px 0; font-style: italic; line-height: 1.7; min-height: 80px; white-space: pre-line; font-size: 0.95rem; }
+        .action-btn { background: linear-gradient(45deg, var(--studio-red), #ff758c); color: white; border: none; padding: 15px 30px; border-radius: 18px; font-weight: 800; cursor: pointer; width: 100%; margin-top: 20px; transition: 0.3s; text-transform: uppercase; letter-spacing: 1px; }
+        .action-btn:hover { opacity: 0.88; transform: translateY(-2px); }
+        /* Session log */
+        .log-entry { background: rgba(255,255,255,0.025); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; border-left: 3px solid var(--accent); }
+        .log-video { width: 100%; border-radius: 10px; margin-top: 10px; max-height: 180px; background: #000; transform: scaleX(-1); }
+        /* Chat */
+        .chat-bubble { position: fixed; bottom: 30px; right: 30px; width: 60px; height: 60px; background: var(--accent); border-radius: 50%; display: flex; justify-content: center; align-items: center; cursor: pointer; box-shadow: 0 10px 25px rgba(0,229,255,0.4); z-index: 2000; font-size: 1.8rem; transition: 0.3s; }
+        .chat-bubble:hover { transform: scale(1.1) rotate(10deg); }
+        .chat-window { position: fixed; bottom: 100px; right: 30px; width: 350px; height: 480px; background: var(--card-bg); border: 1px solid var(--accent); border-radius: 20px; display: none; flex-direction: column; z-index: 2000; box-shadow: 0 15px 40px rgba(0,0,0,0.5); overflow: hidden; }
+        .chat-header { background: var(--accent); color: black; padding: 14px 18px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+        #chat-messages { flex: 1; overflow-y: auto; padding: 14px; font-size: 0.85rem; display: flex; flex-direction: column; gap: 10px; }
+        .user-msg { align-self: flex-end; color: var(--accent); background: rgba(0,229,255,0.1); padding: 8px 12px; border-radius: 14px 14px 0 14px; max-width: 82%; }
+        .bot-msg  { align-self: flex-start; background: rgba(255,255,255,0.06); padding: 8px 12px; border-radius: 14px 14px 14px 0; max-width: 82%; line-height: 1.45; }
+        .chat-footer { padding: 10px; display: flex; gap: 6px; background: rgba(0,0,0,0.2); }
+        #user-input { flex: 1; background: #222; border: 1px solid #444; color: white; padding: 8px 12px; border-radius: 10px; outline: none; }
+    </style>
+</head>
+<body>
+<div class="sidebar">
+    <a href="/" class="side-icon">👤</a>
+    <a href="/dashboard" class="side-icon">📋</a>
+    <div class="side-icon" style="color:var(--studio-red);">🎭</div>
+    <div class="side-icon">⚙️</div>
+</div>
+
+<div class="portal-container">
+    <a href="/practice" class="back-btn">⬅ BACK TO PRACTICE</a>
+
+    <div class="header">
+        <div>
+            <h1 style="margin:0; font-size:2.2rem;">Acting AI Portal</h1>
+            <p style="color:#777; margin:8px 0 0;">Studio Session · Professional Performance Analysis</p>
+        </div>
+        <div style="display:flex; align-items:center; gap:14px;">
+            <select id="lang-select" onchange="updateTaskByDate()">
+                <option value="english" selected>English</option>
+                <option value="tamil">Tamil</option>
+                <option value="telugu">Telugu</option>
+            </select>
+            <input type="date" id="task-calendar" onchange="updateTaskByDate()">
+            <div class="level-badge"><span>Rank</span><span id="rank-stars" style="color:#ffcc00">--</span></div>
+        </div>
+    </div>
+
+    <div class="grid-layout">
+        <!-- LEFT COLUMN -->
+        <div>
+            <div class="feature-card" id="studio-card">
+                <div class="lock-overlay" id="task-lock">
+                    <div style="font-size:2.5rem;">🔒</div>
+                    <h2 style="color:var(--accent); margin:15px 0 8px;">Session Completed</h2>
+                    <p id="lock-message" style="font-size:1rem; color:#aaa;"></p>
+                    <p style="color:#555; font-size:0.85rem;">Performance logged. Check session logs below.</p>
+                </div>
+                <h3 style="margin-top:0;" id="task-title">Initializing Studio...</h3>
+
+                <div class="video-feed-container">
+                    <!-- Mic / start overlay -->
+                    <div id="mic-overlay">
+                        <div class="mic-btn" id="main-mic" onclick="handleMicClick()">🎙️</div>
+                        <p id="mic-status" style="margin:14px 0 0; font-weight:600;">Click to start session</p>
+                        <p id="live-transcript"></p>
+                    </div>
+
+                    <!-- Live camera feed -->
+                    <img id="camera-feed" src="" alt="camera">
+
+                    <!-- Overlays -->
+                    <div class="cam-top-left">
+                        <span class="badge-pill badge-score" id="score-badge" style="display:none;">SCRIPT MATCH: 0%</span>
+                    </div>
+                    <div class="cam-top-right">
+                        <span class="badge-pill badge-ai" id="ai-badge" style="display:none;">AI SENSING...</span>
+                    </div>
+                    <div class="cam-top-center">
+                        <span class="badge-pill badge-rec" id="rec-badge" style="display:none;">REC</span>
+                    </div>
+                </div>
+
+                <button class="action-btn" id="performance-btn" style="display:none;" onclick="stopPerformance()">
+                    ✅ Submit Performance Data
+                </button>
+                <audio id="scene-bgm" loop></audio>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN -->
+        <div>
+            <div class="feature-card">
+                <h4 style="margin-top:0;">Session Analytics</h4>
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <h2 style="margin:0; color:var(--studio-red);" id="stat-classes">0</h2>
+                        <small style="color:#666;">Completed Units</small>
+                    </div>
+                    <div class="stat-box">
+                        <h2 style="margin:0; color:#00ffcc;" id="stat-score">--</h2>
+                        <small style="color:#666;">Intensity Index</small>
+                    </div>
+                    <div class="stat-box">
+                        <h3 style="margin:0; color:var(--accent);" id="stat-eye">--</h3>
+                        <small style="color:#666;">Eye Contact</small>
+                    </div>
+                    <div class="stat-box">
+                        <h3 style="margin:0; color:#ffcc00;" id="stat-face">--</h3>
+                        <small style="color:#666;">Facial Flex %</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="feature-card">
+                <h4 style="margin-top:0;">Objective Script</h4>
+                <div class="script-box" id="current-script">Awaiting date selection...</div>
+            </div>
+
+            <div class="feature-card" style="background:rgba(0,229,255,0.04); border-color:rgba(0,229,255,0.25);">
+                <h4 style="margin-top:0;">Real-time Coach Feedback</h4>
+                <p id="ai-feedback" style="font-size:0.9rem; line-height:1.6; font-weight:600; color:#ddd;">
+                    "Studio ready. Select date and press mic to begin."
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Session Logs -->
+    <div class="feature-card" style="border-top:3px solid var(--accent);">
+        <h4 style="margin-top:0;">📁 Session Logs</h4>
+        <div id="video-list" style="max-height:400px; overflow-y:auto; display:flex; flex-direction:column; gap:10px;">
+            <p style="font-size:0.85rem; color:#555;" id="log-placeholder">No sessions yet. Complete a task to see records here.</p>
+        </div>
+    </div>
+
+    <!-- Performance Graph -->
+    <div class="feature-card" style="border-top:3px solid #ffcc00;">
+        <h4 style="margin-top:0; color:#ffcc00;">📈 Daily Performance Graph</h4>
+        <p style="font-size:0.8rem; color:#555; margin:0 0 20px;">Script match score across all completed sessions</p>
+        <div style="position:relative; height:220px;">
+            <canvas id="performanceChart"></canvas>
+        </div>
+        <p id="graph-empty" style="text-align:center; color:#555; font-size:0.85rem; display:none; padding:30px 0;">
+            Complete sessions to see your progress graph here.
+        </p>
+    </div>
+</div>
+
+<!-- Chat -->
+<div class="chat-bubble" onclick="toggleChat()">🎭</div>
+<div class="chat-window" id="chat-window">
+    <div class="chat-header">
+        <span>🎭 AI Acting Consultant</span>
+        <span onclick="toggleChat()" style="cursor:pointer; font-size:1.2rem;">✕</span>
+    </div>
+    <div id="chat-messages">
+        <div class="bot-msg">Welcome! I'm your AI acting coach. Ask me anything about performance techniques.</div>
+    </div>
+    <div class="chat-footer">
+        <input type="text" id="user-input" placeholder="Ask about acting techniques...">
+        <button onclick="sendActingQuery()" style="background:var(--accent); border:none; border-radius:10px; padding:6px 16px; cursor:pointer; font-weight:bold; color:#000;">Go</button>
+    </div>
+</div>
+
+<script>
+    /* ── State ── */
+    let currentTask      = null;
+    let recognition      = null;
+    let isRecording      = false;
+    let finalTranscript  = "";
+    let feedbackInterval = null;
+    let speechMatchScore = 0;
+    let mediaRecorder    = null;
+    let recordedChunks   = [];
+    let recordedBlobURL  = null;
+    let performanceChart = null;
+
+    /* ── Init ── */
+    window.onload = () => {
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('task-calendar').value = today;
+        updateTaskByDate();
+        loadHistory();
+    };
+
+    /* ── Chat ── */
+    function toggleChat() {
+        const w = document.getElementById('chat-window');
+        w.style.display = w.style.display === 'flex' ? 'none' : 'flex';
+    }
+
+    async function sendActingQuery(customQuery = null) {
+        const input = document.getElementById('user-input');
+        const box   = document.getElementById('chat-messages');
+        const lang  = document.getElementById('lang-select').value;
+        const query = customQuery || input.value.trim();
+        if (!query) return;
+        if (!customQuery) { box.innerHTML += `<div class="user-msg">${query}</div>`; input.value = ""; }
+        box.scrollTop = box.scrollHeight;
+        try {
+            const res  = await fetch("https://models.inference.ai.azure.com/chat/completions", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer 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" },
+                body: JSON.stringify({ messages: [
+                    { role: "system", content: `You are a Professional Acting Consultant. Reply in ${lang}. Focus on method acting.` },
+                    { role: "user", content: query }
+                ], model: "gpt-4o", temperature: 0.7 })
+            });
+            const data = await res.json();
+            box.innerHTML += `<div class="bot-msg">${data.choices[0].message.content}</div>`;
+        } catch { box.innerHTML += `<div class="bot-msg">Connection error. Try again.</div>`; }
+        box.scrollTop = box.scrollHeight;
+    }
+
+    /* ── Task loading ── */
+    function updateTaskByDate() {
+        const date = document.getElementById('task-calendar').value;
+        const lang = document.getElementById('lang-select').value;
+        fetch('/get_daily_task', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ date, lang })
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.script) {
+                currentTask = data;
+                document.getElementById('task-title').innerText    = data.title;
+                document.getElementById('current-script').innerText = data.script;
+                checkIfCompleted(date);
+            } else {
+                document.getElementById('current-script').innerText = "No script found. Check CSV.";
+            }
+        })
+        .catch(() => { document.getElementById('current-script').innerText = "Server error — check app.py."; });
+    }
+
+    function checkIfCompleted(date) {
+        fetch('/get_completion_history')
+        .then(r => r.json())
+        .then(data => {
+            const lock = document.getElementById('task-lock');
+            if (data.completed_dates && data.completed_dates.includes(date)) {
+                lock.style.display = "flex";
+                document.getElementById('lock-message').innerText = `Session for ${date} already archived.`;
+            } else {
+                lock.style.display = "none";
+            }
+        }).catch(() => {});
+    }
+
+    /* ── Mic click ── */
+    function handleMicClick() {
+        if (!isRecording) startSession();
+        else stopMicOnly();
+    }
+
+    /* ── Start full session: camera + speech + recording ── */
+    async function startSession() {
+        if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+            alert("Please use Google Chrome for speech recognition.");
+            return;
+        }
+
+        isRecording      = true;
+        finalTranscript  = "";
+        speechMatchScore = 0;
+        recordedChunks   = [];
+        recordedBlobURL  = null;
+
+        // UI updates
+        document.getElementById('main-mic').classList.add('mic-active');
+        document.getElementById('mic-status').innerText = "🎙️ Listening... Speak the script!";
+        document.getElementById('performance-btn').style.display = "block";
+        document.getElementById('score-badge').style.display     = "inline-flex";
+        document.getElementById('ai-badge').style.display        = "inline-flex";
+        document.getElementById('rec-badge').style.display       = "inline-flex";
+        updateScoreBadge(0);
+        startCoachTracking();
+
+        // ── Camera: just show /video_feed (Flask MJPEG) ──
+        // Do NOT use getUserMedia here — it conflicts with /video_feed
+        const cam = document.getElementById('camera-feed');
+        cam.src           = "/video_feed?" + Date.now();
+        cam.style.display = "block";
+
+        // Hide mic overlay after camera loads
+        cam.onload = () => {
+            document.getElementById('mic-overlay').style.display = "none";
+        };
+        // Fallback hide after 1s
+        setTimeout(() => {
+            document.getElementById('mic-overlay').style.display = "none";
+        }, 1000);
+
+        // ── Speech Recognition ──
+        const SR    = window.SpeechRecognition || window.webkitSpeechRecognition;
+        recognition = new SR();
+        const lang  = document.getElementById('lang-select').value;
+        recognition.lang            = lang === 'tamil' ? 'ta' : lang === 'telugu' ? 'te' : 'en-US';
+        recognition.continuous      = true;
+        recognition.interimResults  = true;
+        recognition.maxAlternatives = 1;
+
+        recognition.onresult = (e) => {
+            let interim = "";
+            for (let i = e.resultIndex; i < e.results.length; i++) {
+                if (e.results[i].isFinal) finalTranscript += e.results[i][0].transcript + " ";
+                else interim = e.results[i][0].transcript;
+            }
+            const text = (finalTranscript + interim).trim();
+            document.getElementById('live-transcript').innerText = text;
+            if (currentTask && currentTask.script && text) {
+                speechMatchScore = calcMatch(text, currentTask.script);
+                updateScoreBadge(speechMatchScore);
+            }
+        };
+
+        recognition.onerror = (e) => {
+            if (e.error === 'network' && isRecording) {
+                setTimeout(() => { try { recognition.start(); } catch(_){} }, 600);
+            }
+        };
+
+        recognition.onend = () => {
+            if (isRecording) {
+                setTimeout(() => { try { recognition.start(); } catch(_){} }, 150);
+            }
+        };
+
+        recognition.start();
+
+        // ── Screen / canvas recording as fallback (records what user sees) ──
+        // We record the camera-feed img element area using canvas
+        startCanvasRecording();
+    }
+
+    /* ── Record canvas (camera feed img) at low fps ── */
+    function startCanvasRecording() {
+        try {
+            const canvas  = document.createElement('canvas');
+            canvas.width  = 640;
+            canvas.height = 450;
+            const ctx     = canvas.getContext('2d');
+            const cam     = document.getElementById('camera-feed');
+
+            const drawFrame = () => {
+                if (!isRecording) return;
+                try { ctx.drawImage(cam, 0, 0, 640, 450); } catch(_) {}
+                setTimeout(drawFrame, 100); // 10fps — light on memory
+            };
+            drawFrame();
+
+            const stream = canvas.captureStream(10);
+            mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+            mediaRecorder.ondataavailable = e => { if (e.data.size > 0) recordedChunks.push(e.data); };
+            mediaRecorder.onstop = () => {
+                if (recordedChunks.length > 0) {
+                    const blob = new Blob(recordedChunks, { type: 'video/webm' });
+                    recordedBlobURL = URL.createObjectURL(blob);
+                }
+            };
+            mediaRecorder.start(1000); // collect every 1s
+        } catch(e) {
+            console.warn("Canvas recording not available:", e.message);
+        }
+    }
+
+    function stopMicOnly() {
+        if (recognition) { try { recognition.stop(); } catch(_){} }
+        isRecording = false;
+        document.getElementById('main-mic').classList.remove('mic-active');
+        document.getElementById('mic-status').innerText = "Dialogue captured.";
+
+        const fs = currentTask && currentTask.script ? calcMatch(finalTranscript, currentTask.script) : 0;
+        speechMatchScore = fs;
+        const el = document.getElementById('score-badge');
+        el.innerText = `FINAL MATCH: ${fs}%`;
+        el.className = 'badge-pill badge-score';
+        if      (fs >= 65) el.classList.add('good');
+        else if (fs >= 35) el.classList.add('mid');
+    }
+
+    /* ── Score calculation ── */
+    function calcMatch(spoken, script) {
+        if (!spoken || !script) return 0;
+        const norm = s => s.toLowerCase()
+            .replace(/[^\w\u0B80-\u0BFF\u0C00-\u0C7F\s]/g, '')
+            .split(/\s+/).filter(w => w.length > 1);
+        const sw = norm(spoken), sc = norm(script);
+        if (!sw.length || !sc.length) return 0;
+        const ss  = new Set(sw);
+        const hit = sc.filter(w => ss.has(w)).length;
+        const bonus = Math.min(hit, 3) * 5;
+        return Math.min(100, Math.round(hit / sc.length * 100) + bonus);
+    }
+
+    function updateScoreBadge(score) {
+        const el = document.getElementById('score-badge');
+        el.innerText  = `SCRIPT MATCH: ${score}%`;
+        el.className  = 'badge-pill badge-score';
+        if      (score >= 65) el.classList.add('good');
+        else if (score >= 35) el.classList.add('mid');
+    }
+
+    /* ── Coach tracking ── */
+    function startCoachTracking() {
+        if (feedbackInterval) clearInterval(feedbackInterval);
+        feedbackInterval = setInterval(async () => {
+            try {
+                const d = await (await fetch('/get_coach_feedback')).json();
+                document.getElementById('stat-score').innerText  = speechMatchScore + "%";
+                document.getElementById('stat-eye').innerText    = d.eye_contact === "Yes" ? "Locked" : "Low";
+                document.getElementById('stat-eye').style.color  = d.eye_contact === "Yes" ? "#00ffcc" : "#ff4d6d";
+                document.getElementById('stat-face').innerText   = (d.smile_score || 0) + "%";
+
+                const msg = !isRecording && speechMatchScore === 0
+                    ? "Studio ready. Press mic and speak the script."
+                    : speechMatchScore >= 75 ? "Excellent! Script match is strong. Keep going!"
+                    : speechMatchScore >= 45 ? "Good effort! Focus more on the script lines."
+                    : speechMatchScore >  0  ? "Low match. Read the script carefully and try again."
+                    :                          "Speak the dialogue shown in the script box to score!";
+
+                const fb = document.getElementById('ai-feedback');
+                if (fb.innerText !== msg) {
+                    fb.innerText = msg;
+                    const s = new SpeechSynthesisUtterance(msg);
+                    s.lang = 'en-US';
+                    window.speechSynthesis.cancel();
+                    window.speechSynthesis.speak(s);
+                }
+            } catch(_) {}
+        }, 900);
+    }
+
+    /* ── Stop everything ── */
+    function stopAll() {
+        if (recognition)    { try { recognition.stop(); }    catch(_){} }
+        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+            try { mediaRecorder.stop(); } catch(_){}
+        }
+        isRecording = false;
+        clearInterval(feedbackInterval);
+        document.getElementById('main-mic').classList.remove('mic-active');
+        document.getElementById('rec-badge').style.display = "none";
+        // Keep camera feed visible so user can see their face
+    }
+
+    /* ── Submit ── */
+    function stopPerformance() {
+        stopAll();
+
+        const date = document.getElementById('task-calendar').value;
+
+        // Wait for mediaRecorder.onstop to fire
+        setTimeout(() => {
+            fetch('/verify_task_completion', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ date, score: speechMatchScore, status: "completed" })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === "success") {
+                    addLogEntry(date, speechMatchScore, recordedBlobURL);
+                    addGraphPoint(date, speechMatchScore);
+                    // Turn off camera after submit
+                    const cam = document.getElementById('camera-feed');
+                    cam.src   = "";
+                    cam.style.display = "none";
+                    document.getElementById('ai-badge').style.display = "none";
+                    alert(`✅ Session saved! Your score: ${speechMatchScore}%`);
+                    location.reload();
+                } else {
+                    alert(data.message);
+                }
+            });
+        }, 700);
+    }
+
+    /* ── Session log entry ── */
+    function addLogEntry(date, score, videoURL) {
+        const list  = document.getElementById('video-list');
+        const ph    = document.getElementById('log-placeholder');
+        if (ph) ph.remove();
+
+        const color = score >= 75 ? '#00ffcc' : score >= 45 ? '#ffcc00' : '#ff4d6d';
+        const label = score >= 75 ? '🟢 Passed' : score >= 45 ? '🟡 Partial' : '🔴 Needs Practice';
+
+        const el = document.createElement('div');
+        el.className = 'log-entry';
+        el.style.borderLeftColor = color;
+        el.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span style="font-size:0.88rem; color:var(--accent); font-weight:600;">✅ ${date}</span>
+                <span style="font-size:1rem; font-weight:700; color:${color};">${score}%</span>
+            </div>
+            <div style="font-size:0.75rem; color:#666; margin-top:3px;">${label}</div>
+            ${videoURL
+                ? `<video class="log-video" src="${videoURL}" controls></video>`
+                : `<p style="font-size:0.75rem; color:#444; margin-top:8px;">Video not captured</p>`
+            }
+        `;
+        list.prepend(el);
+    }
+
+    /* ── History load ── */
+    function loadHistory() {
+        fetch('/get_completion_history')
+        .then(r => r.json())
+        .then(data => {
+            if (!data.completed_dates || !data.completed_dates.length) {
+                document.getElementById('graph-empty').style.display = "block";
+                return;
+            }
+            document.getElementById('stat-classes').innerText = data.completed_dates.length;
+            const ph = document.getElementById('log-placeholder');
+            if (ph) ph.remove();
+
+            data.completed_dates.forEach((d, i) => {
+                const score = data.scores ? (data.scores[i] || 0) : 0;
+                const color = score >= 75 ? '#00ffcc' : score >= 45 ? '#ffcc00' : '#ff4d6d';
+                const label = score >= 75 ? '🟢 Passed' : score >= 45 ? '🟡 Partial' : '🔴 Needs Practice';
+                const el = document.createElement('div');
+                el.className = 'log-entry';
+                el.style.borderLeftColor = color;
+                el.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-size:0.88rem; color:var(--accent); font-weight:600;">✅ ${d}</span>
+                        <span style="font-size:1rem; font-weight:700; color:${color};">${score}%</span>
+                    </div>
+                    <div style="font-size:0.75rem; color:#666; margin-top:3px;">${label}</div>
+                    <p style="font-size:0.72rem; color:#444; margin:6px 0 0;">Video available only for sessions recorded in this browser session.</p>
+                `;
+                document.getElementById('video-list').appendChild(el);
+            });
+
+            drawGraph(data.completed_dates, data.scores || []);
+        })
+        .catch(() => { document.getElementById('graph-empty').style.display = "block"; });
+    }
+
+    /* ── Draw graph ── */
+    function drawGraph(dates, scores) {
+        const canvas = document.getElementById('performanceChart');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (performanceChart) performanceChart.destroy();
+
+        const pts    = scores.length ? scores : dates.map(() => 0);
+        const colors = pts.map(s => s >= 75 ? '#00ffcc' : s >= 45 ? '#ffcc00' : '#ff4d6d');
+
+        // 75% pass line data
+        const passLine = dates.map(() => 75);
+
+        performanceChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: dates,
+                datasets: [
+                    {
+                        label: 'Script Match %',
+                        data: pts,
+                        borderColor: '#00e5ff',
+                        backgroundColor: 'rgba(0,229,255,0.06)',
+                        pointBackgroundColor: colors,
+                        pointBorderColor: colors,
+                        pointRadius: 8,
+                        pointHoverRadius: 12,
+                        borderWidth: 2.5,
+                        tension: 0.4,
+                        fill: true,
+                        order: 1
+                    },
+                    {
+                        label: 'Pass Line (75%)',
+                        data: passLine,
+                        borderColor: 'rgba(255,204,0,0.4)',
+                        borderDash: [6, 4],
+                        borderWidth: 1.5,
+                        pointRadius: 0,
+                        fill: false,
+                        order: 2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: {
+                    duration: 1400,
+                    easing: 'easeInOutCubic',
+                    // Points drop in from top one by one
+                    onProgress(anim) {
+                        const prog = anim.currentStep / anim.numSteps;
+                        canvas.style.opacity = Math.min(1, prog * 2).toString();
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: true,
+                        labels: { color: '#666', font: { size: 11 }, boxWidth: 12 }
+                    },
+                    tooltip: {
+                        backgroundColor: 'rgba(8,8,16,0.96)',
+                        borderColor: '#00e5ff',
+                        borderWidth: 1,
+                        padding: 14,
+                        callbacks: {
+                            title: items => `📅  ${items[0].label}`,
+                            label: item => {
+                                if (item.datasetIndex === 1) return null;
+                                const s = item.parsed.y;
+                                const b = s >= 75 ? '🟢 Passed' : s >= 45 ? '🟡 Partial' : '🔴 Needs Practice';
+                                return [`  Score : ${s}%`, `  ${b}`];
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: '#555', font: { size: 11 } },
+                        grid:  { color: 'rgba(255,255,255,0.04)' }
+                    },
+                    y: {
+                        min: 0, max: 100,
+                        ticks: { color: '#555', callback: v => v + '%', stepSize: 25 },
+                        grid:  { color: 'rgba(255,255,255,0.05)' }
+                    }
+                }
+            }
+        });
+    }
+
+    /* ── Add animated point to graph after submit ── */
+    function addGraphPoint(date, score) {
+        if (!performanceChart) {
+            document.getElementById('graph-empty').style.display = "none";
+            drawGraph([date], [score]);
+            return;
+        }
+        const color = score >= 75 ? '#00ffcc' : score >= 45 ? '#ffcc00' : '#ff4d6d';
+        performanceChart.data.labels.push(date);
+        performanceChart.data.datasets[0].data.push(score);
+        performanceChart.data.datasets[0].pointBackgroundColor.push(color);
+        performanceChart.data.datasets[0].pointBorderColor.push(color);
+        performanceChart.data.datasets[1].data.push(75);
+        performanceChart.update('active'); // smooth animate new point
+    }
+</script>
+</body>
+</html>

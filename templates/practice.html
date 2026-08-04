@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Talent Lab - Selection</title>
+    <style>
+        :root { 
+            --primary: #ffcc00; 
+            --bg: #050505; 
+            --card-glass: rgba(255, 255, 255, 0.05); 
+            --accent: #00e5ff; 
+            --neon-purple: #bc13fe;
+            --neon-pink: #ff00de;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Roboto, sans-serif; 
+            background: var(--bg); 
+            color: white; 
+            margin: 0; 
+            min-height: 100vh; 
+            overflow-x: hidden;
+        }
+
+        /* Fixed Background - Using the path you have in VS Code */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: url('/static/images/bg_dark.jpg') no-repeat center center;
+            background-size: cover;
+            opacity: 0.5;
+            z-index: -1;
+            filter: saturate(1.5);
+        }
+
+        /* Top Navigation Bar */
+        .header-nav { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            padding: 15px 40px;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(0, 229, 255, 0.2);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .logo { font-size: 1.6rem; font-weight: 900; letter-spacing: -1.5px; }
+        .logo span { color: var(--accent); text-shadow: 0 0 10px var(--accent); }
+
+        .user-profile { display: flex; align-items: center; gap: 20px; }
+        .user-name { color: white; font-weight: 500; font-size: 1rem; border-right: 1px solid #333; padding-right: 20px; }
+
+        .logout-btn { 
+            background: linear-gradient(45deg, #ff4757, #ff6b81);
+            color: white; 
+            padding: 10px 25px; 
+            border-radius: 12px; 
+            text-decoration: none; 
+            font-weight: bold; 
+            font-size: 0.9rem;
+            box-shadow: 0 4px 15px rgba(255, 71, 87, 0.3);
+            transition: 0.3s ease;
+        }
+        .logout-btn:hover { transform: scale(1.05); box-shadow: 0 6px 20px rgba(255, 71, 87, 0.5); }
+
+        .main-content {
+            padding: 50px 40px;
+            max-width: 1500px;
+            margin: 0 auto;
+        }
+
+        .welcome-section { margin-bottom: 60px; text-align: left; }
+        .welcome-section h1 { font-size: 3.5rem; font-weight: 800; margin: 0; background: linear-gradient(to right, #fff, var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .welcome-section p { color: #aaa; font-size: 1.1rem; margin-top: 15px; }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1.8fr 1fr;
+            gap: 50px;
+        }
+
+        /* Module Choice Cards */
+        .modules-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+
+        .choice-box { 
+            height: 500px; 
+            background: #111; 
+            border-radius: 40px; 
+            cursor: pointer; 
+            transition: 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); 
+            border: 1px solid rgba(255, 255, 255, 0.05); 
+            position: relative; 
+            overflow: hidden; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: flex-end;
+            padding: 40px;
+        }
+
+        .choice-box .card-img {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            object-fit: cover;
+            z-index: 1;
+            transition: 0.8s ease;
+            filter: brightness(0.5) contrast(1.1);
+        }
+
+        .choice-box:hover .card-img { transform: scale(1.1) rotate(1deg); filter: brightness(0.7); }
+        .choice-box:hover { border-color: var(--accent); transform: translateY(-10px); box-shadow: 0 30px 60px rgba(0,0,0,0.8), 0 0 20px rgba(0, 229, 255, 0.2); }
+
+        .card-content { position: relative; z-index: 2; }
+
+        .choice-box h2 { margin: 0; font-size: 2.2rem; font-weight: 800; color: white; text-shadow: 2px 2px 10px rgba(0,0,0,0.5); }
+        .choice-box p { color: rgba(255,255,255,0.8); font-size: 1rem; margin: 15px 0 25px 0; line-height: 1.5; }
+        
+        .btn-start {
+            width: fit-content;
+            padding: 12px 30px;
+            background: var(--accent);
+            color: #000;
+            border-radius: 15px;
+            font-weight: 800;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: 0.3s;
+        }
+        .choice-box:hover .btn-start { background: white; transform: scale(1.05); }
+
+        /* Industry Alerts Feed */
+        .industry-alerts { 
+            background: rgba(255, 255, 255, 0.03); 
+            border: 1px solid rgba(255, 255, 255, 0.1); 
+            padding: 35px; 
+            border-radius: 40px; 
+            backdrop-filter: blur(30px);
+            height: fit-content;
+        }
+
+        .industry-alerts h2 { margin-top: 0; font-size: 1.8rem; margin-bottom: 30px; display: flex; align-items: center; gap: 15px; font-weight: 800; }
+
+        .alert-item { 
+            background: rgba(255, 255, 255, 0.02); 
+            padding: 25px; 
+            border-radius: 25px; 
+            margin-bottom: 20px; 
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: 0.3s;
+            position: relative;
+        }
+        .alert-item:hover { background: rgba(0, 229, 255, 0.05); border-color: var(--accent); transform: scale(1.02); }
+
+        /* Style for the link in alert items */
+        .alert-link {
+            text-decoration: none;
+            color: inherit;
+            display: block;
+        }
+        
+        .visit-link {
+            display: inline-block;
+            margin-top: 10px;
+            color: var(--accent);
+            font-weight: bold;
+            font-size: 0.8rem;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: 0.3s;
+        }
+        .alert-item:hover .visit-link {
+            border-bottom: 1px solid var(--accent);
+        }
+
+        .pulse-dot { 
+            width: 12px; height: 12px; 
+            background: #ff4757; 
+            border-radius: 50%; 
+            display: inline-block; 
+            animation: pulse 2s infinite; 
+        }
+
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 71, 87, 0.7); } 100% { box-shadow: 0 0 0 15px rgba(255, 71, 87, 0); } }
+
+        .tag { 
+            font-size: 0.7rem; font-weight: 800; padding: 6px 12px; 
+            border-radius: 8px; text-transform: uppercase; letter-spacing: 1.5px;
+            margin-bottom: 12px; display: inline-block;
+        }
+        .tag-acting { background: var(--neon-purple); color: white; }
+        .tag-modeling { background: var(--primary); color: black; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 10px; }
+
+    </style>
+</head>
+<body>
+
+    <div class="header-nav">
+        <div class="logo">AI<span>TALENT</span>LAB</div>
+        <div class="user-profile">
+            <span class="user-name">Welcome, {{ name }} 👋</span>
+            <a href="/logout" class="logout-btn">Logout Session</a>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="welcome-section">
+            <h1>Ignite Your Potential</h1>
+            <p>Step into the future of talent scouting with precision AI analysis.</p>
+        </div>
+
+        <div class="dashboard-grid">
+            <div class="modules-container">
+                <div class="choice-box" onclick="checkAccess('/acting_lab')">
+                    <img src="/static/images/acting_main.jpg" class="card-img" alt="Acting">
+                    <div class="card-content">
+                        <span class="tag tag-acting">Performance Art</span>
+                        <h2>Acting Lab</h2>
+                        <p>Express emotions and master scene delivery with real-time AI gaze and speech analysis.</p>
+                        <div class="btn-start">Start Rehearsal</div>
+                    </div>
+                </div>
+
+                <div class="choice-box" onclick="checkAccess('/modeling_lab')">
+                    <img src="/static/images/modeling_main.jpg" class="card-img" alt="Modeling">
+                    <div class="card-content">
+                        <span class="tag tag-modeling">Fashion & Pose</span>
+                        <h2>Modeling Lab</h2>
+                        <p>Perfect your posture and ramp walk with AI skeleton tracking and symmetry scoring.</p>
+                        <div class="btn-start">Launch Runway</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="industry-alerts">
+                <h2 style="color: var(--primary);"><span class="pulse-dot"></span>Live Industry Feed</h2>
+                
+                <a href="https://www.backstage.com/casting/" target="_blank" class="alert-link">
+                    <div class="alert-item">
+                        <span class="tag tag-acting" style="background: var(--accent); color: black;">Urgent Casting</span>
+                        <h4 style="margin: 10px 0; font-size: 1.2rem;">Netflix Original - Youth Series</h4>
+                        <p style="font-size: 0.9rem; color: #bbb;">Fresh faces needed (Age 18-25). 50+ spots available.</p>
+                        <small style="color: var(--accent); font-weight: bold;">Updating Live...</small>
+                        <br><span class="visit-link">View Official Feed →</span>
+                    </div>
+                </a>
+
+                <a href="https://www.lakmefashionweek.co.in/" target="_blank" class="alert-link">
+                    <div class="alert-item">
+                        <span class="tag tag-modeling" style="background: var(--neon-pink); color: white;">Global Event</span>
+                        <h4 style="margin: 10px 0; font-size: 1.2rem;">Lakme Fashion Week 2026</h4>
+                        <p style="font-size: 0.9rem; color: #bbb;">Registrations for the Summer Runway are closing at midnight.</p>
+                        <small style="color: var(--accent); font-weight: bold;">Trending</small>
+                        <br><span class="visit-link">Visit official Site →</span>
+                    </div>
+                </a>
+
+                <a href="https://nsd.gov.in/" target="_blank" class="alert-link">
+                    <div class="alert-item" style="border-left: 4px solid var(--primary);">
+                        <span class="tag">Education</span>
+                        <h4 style="margin: 10px 0; font-size: 1.2rem;">NSD Masterclass</h4>
+                        <p style="font-size: 0.9rem; color: #bbb;">Special session by National School of Drama veterans.</p>
+                        <small style="color: var(--accent); font-weight: bold;">New</small>
+                        <br><span class="visit-link">Go to NSD Portal →</span>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Unnoda original logic safe-ah iruku da!
+        function checkAccess(targetUrl) {
+            const isTestDone = localStorage.getItem('test_done');
+            if (isTestDone === 'true') {
+                window.location.href = targetUrl;
+            } else {
+                window.location.href = "/quiz";
+            }
+        }
+    </script>
+</body>
+</html>

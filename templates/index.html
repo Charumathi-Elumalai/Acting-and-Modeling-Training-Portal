@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acting & Modeling Portal | AI Talent Hub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        /* Pro-Level Styling */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body { 
+            background: #000; 
+            height: 100vh; 
+            overflow: hidden; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            font-family: 'Poppins', sans-serif;
+        }
+
+        /* Animated Image Wall Background */
+        .bg-wall {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            z-index: -1;
+            opacity: 0.45; 
+            filter: grayscale(30%) contrast(110%);
+        }
+
+        .column { display: flex; flex-direction: column; gap: 10px; }
+        @keyframes scrollUp { 0% { transform: translateY(0); } 100% { transform: translateY(-50%); } }
+        @keyframes scrollDown { 0% { transform: translateY(-50%); } 100% { transform: translateY(0); } }
+
+        .column img { width: 100%; height: 350px; object-fit: cover; border-radius: 5px; }
+        .col-1 { animation: scrollUp 25s linear infinite; }
+        .col-2 { animation: scrollDown 30s linear infinite; }
+        .col-3 { animation: scrollUp 28s linear infinite; }
+        .col-4 { animation: scrollDown 22s linear infinite; }
+
+        /* THE SCREENSHOT STYLE - NEON GLASS */
+        .container { 
+            background: rgba(255, 255, 255, 0.02); /* Pure Transparent */
+            backdrop-filter: blur(15px); 
+            -webkit-backdrop-filter: blur(15px);
+            padding: 50px 40px; 
+            border-radius: 40px; 
+            border: 2px solid #00e5ff; /* Blue Neon Border */
+            box-shadow: 0 0 20px rgba(0, 229, 255, 0.3);
+            width: 420px; 
+            text-align: center; 
+            position: relative;
+            z-index: 10;
+        }
+
+        h2 { 
+            font-family: 'Orbitron', sans-serif;
+            color:#00ced1 ; 
+            margin-bottom: 25px; 
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        /* CAPSULE INPUTS */
+        input, select { 
+            width: 100%; 
+            padding: 14px 20px; 
+            margin: 12px 0; 
+            background: rgba(0, 0, 0, 0.4); 
+            border: 1.5px solid #ffcc00; /* Yellow Neon */
+            border-radius: 50px; /* Capsule Shape */
+            color: white; 
+            outline: none; 
+            box-shadow: 0 0 10px rgba(255, 204, 0, 0.1);
+            transition: 0.3s;
+        }
+
+        input:focus {
+            box-shadow: 0 0 15px rgba(255, 204, 0, 0.4);
+            border-color: #ffcc00;
+        }
+
+        /* BLUE NEON INPUTS (Like Screenshot) */
+        .blue-border {
+            border-color: #00e5ff !important;
+            box-shadow: 0 0 10px rgba(0, 229, 255, 0.1) !important;
+        }
+
+        /* NEON BUTTON */
+        .btn-glow { 
+            width: 100%; 
+            padding: 15px; 
+            margin-top: 15px; 
+            background: transparent;
+            border: 2px solid #00e5ff; 
+            border-radius: 50px; 
+            font-weight: 700; 
+            cursor: pointer; 
+            color: #fff;
+            font-family: 'Orbitron', sans-serif;
+            transition: 0.4s; 
+            text-transform: uppercase;
+        }
+
+        .btn-glow:hover { 
+            background: #00e5ff;
+            color: #000;
+            box-shadow: 0 0 25px rgba(0, 229, 255, 0.5); 
+        }
+
+        .toggle-link { color: #00e5ff; cursor: pointer; font-size: 0.85rem; margin-top: 25px; display: block; }
+        .hidden { display: none; }
+        
+        /* Flash Messages */
+        .flash-messages div { padding: 10px; border-radius: 8px; margin-bottom: 15px; font-size: 0.85rem; }
+        .flash-error { color: #ff4444; background: rgba(255, 68, 68, 0.15); }
+        .flash-success { color: #28a745; background: rgba(40, 167, 69, 0.15); }
+    </style>
+</head>
+<body>
+
+    <div class="bg-wall">
+        <div class="column col-1">
+            <img src="/static/images/bg1.jpg"><img src="/static/images/bg2.jpg"><img src="/static/images/bg1.jpg"><img src="/static/images/bg2.jpg">
+        </div>
+        <div class="column col-2">
+            <img src="/static/images/bg3.jpg"><img src="/static/images/bg4.jpg"><img src="/static/images/bg3.jpg"><img src="/static/images/bg4.jpg">
+        </div>
+        <div class="column col-3">
+            <img src="/static/images/bg5.jpg"><img src="/static/images/bg6.jpg"><img src="/static/images/bg5.jpg"><img src="/static/images/bg6.jpg">
+        </div>
+        <div class="column col-4">
+            <img src="/static/images/bg7.jpg"><img src="/static/images/bg8.jpg"><img src="/static/images/bg7.jpg"><img src="/static/images/bg8.jpg">
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="flash-messages">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+              {% if messages %}
+                {% for category, message in messages %}
+                  <div class="flash-{{ category }}">{{ message }}</div>
+                {% endfor %}
+              {% endif %}
+            {% endwith %}
+        </div>
+
+        <div id="login-form">
+            <h2>ACTING & MODELING</h2>
+            <form action="/login" method="POST">
+                <input type="email" name="email" placeholder="Email Address" required>
+                <input type="password" name="password" class="blue-border" placeholder="Password" required>
+                <select name="role">
+                    <option value="student">Student</option>
+                    <option value="admin">Admin</option>
+                </select>
+                <button type="submit" class="btn-glow">Access Portal</button>
+            </form>
+            <span class="toggle-link" onclick="toggleForm()">New User? Create Account</span>
+        </div>
+
+        <div id="signup-form" class="hidden">
+            <h2>Join Now</h2>
+            <form action="/signup" method="POST">
+                <input type="text" name="username" placeholder="Full Name" required>
+                <input type="email" name="email" class="blue-border" placeholder="Email Address" required>
+                <input type="password" name="password" placeholder="Create Password" required>
+                <select name="role">
+                    <option value="student">Student Account</option>
+                    <option value="admin">Admin Account</option>
+                </select>
+                <button type="submit" class="btn-glow">Register Account</button>
+            </form>
+            <span class="toggle-link" onclick="toggleForm()">Back to Login</span>
+        </div>
+    </div>
+
+    <script>
+        function toggleForm() {
+            document.getElementById('login-form').classList.toggle('hidden');
+            document.getElementById('signup-form').classList.toggle('hidden');
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Modeling Lab - MCA Project Edition</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection"></script>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        :root { 
+            --primary: #ffcc00; 
+            --bg: #050505; 
+            --accent: #00e5ff; 
+            --gold: #d4af37; 
+            --success: #2ed573; 
+            --glass: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body { 
+            font-family: 'Outfit', 'Segoe UI', sans-serif; 
+            background: var(--bg); 
+            color: white; 
+            margin: 0; 
+            overflow-x: hidden;
+            background-image: radial-gradient(circle at 50% 50%, #111 0%, #050505 100%);
+        }
+        
+        .lab-header { 
+            padding: 20px 40px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            background: var(--glass); 
+            backdrop-filter: blur(15px);
+            border-bottom: 1px solid var(--border);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .main-container { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr 0.8fr; 
+            gap: 20px; 
+            padding: 25px; 
+            min-height: 85vh; 
+        }
+        
+        .video-wrapper { 
+            position: relative; 
+            background: #000; 
+            border-radius: 24px; 
+            border: 1px solid var(--border); 
+            overflow: hidden; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            height: 520px; 
+            box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+        }
+
+        #input_video { display: none; } 
+        #output_canvas { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+        
+        #coach_container { width: 100%; height: 100%; background: #0a0a0a; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        #task_image { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 0 10px rgba(212,175,55,0.3)); }
+
+        .stats-panel { 
+            background: rgba(15, 15, 15, 0.7); 
+            border-radius: 24px; 
+            padding: 25px; 
+            border: 1px solid var(--border); 
+            backdrop-filter: blur(20px); 
+            height: 600px; 
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .scrollable-content { overflow-y: auto; flex-grow: 1; padding-right: 10px; }
+        .scrollable-content::-webkit-scrollbar { width: 5px; }
+        .scrollable-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+
+        .task-card { 
+            background: var(--glass); 
+            padding: 15px; 
+            border-radius: 15px; 
+            margin-bottom: 12px; 
+            border: 1px solid var(--border);
+            transition: 0.3s;
+            cursor: pointer;
+            position: relative;
+        }
+        .task-card:hover { border-color: var(--gold); background: rgba(212, 175, 55, 0.05); }
+        .active-task { border-left: 5px solid var(--gold); background: rgba(212, 175, 55, 0.1); }
+        .completed { border-left: 5px solid var(--success) !important; background: rgba(46, 213, 115, 0.05); }
+        
+        .instruction-box { 
+            background: rgba(212, 175, 55, 0.1); 
+            border: 1px solid var(--gold); 
+            padding: 15px; 
+            border-radius: 12px; 
+            color: var(--gold); 
+            font-weight: 600; 
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .chat-widget-container {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+        }
+
+        .ai-stylist-box {
+            background: #0a0a0a;
+            border-radius: 18px;
+            border: 1px solid var(--accent);
+            display: none; 
+            flex-direction: column;
+            width: 350px;
+            height: 450px;
+            margin-bottom: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            animation: slideUp 0.4s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .chat-header {
+            padding: 12px 15px;
+            background: linear-gradient(90deg, var(--accent), #0095ff);
+            color: black;
+            font-weight: bold;
+            font-size: 0.8rem;
+            border-radius: 16px 16px 0 0;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .chat-messages {
+            flex-grow: 1;
+            padding: 15px;
+            overflow-y: auto;
+            font-size: 0.85rem;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: rgba(0,0,0,0.2);
+        }
+
+        .bot-msg { background: rgba(0, 229, 255, 0.1); padding: 10px; border-radius: 12px 12px 12px 0; align-self: flex-start; border: 1px solid rgba(0, 229, 255, 0.2); line-height: 1.4; max-width: 85%; }
+        .user-msg { background: rgba(212, 175, 55, 0.1); padding: 10px; border-radius: 12px 12px 0 12px; align-self: flex-end; border: 1px solid rgba(212, 175, 55, 0.2); color: var(--gold); max-width: 85%; }
+
+        .chat-input-container {
+            padding: 12px;
+            display: flex;
+            gap: 8px;
+            border-top: 1px solid var(--border);
+            align-items: center;
+        }
+
+        .chat-input-container input {
+            flex-grow: 1;
+            background: #111;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: white;
+            padding: 8px 12px;
+            outline: none;
+        }
+
+        .chat-trigger-btn {
+            width: 60px;
+            height: 60px;
+            background: var(--accent);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0, 229, 255, 0.4);
+            transition: 0.3s;
+            font-size: 1.5rem;
+        }
+        .chat-trigger-btn:hover { transform: scale(1.1); rotate: 10deg; }
+
+        .stat-card { background: var(--glass); padding: 15px; border-radius: 15px; border-top: 3px solid var(--accent); }
+        .accuracy-bar { height: 6px; background: #222; border-radius: 10px; margin-top: 10px; overflow: hidden; }
+        .fill { height: 100%; background: var(--accent); box-shadow: 0 0 10px var(--accent); transition: width 0.3s; }
+        .live-tag { position: absolute; top: 20px; left: 20px; background: #ff4757; color: white; padding: 6px 15px; border-radius: 50px; font-size: 0.65rem; font-weight: bold; letter-spacing: 1px; }
+
+        #history_btn { position: fixed; bottom: 30px; left: 30px; background: white; color: black; border: none; padding: 15px 30px; border-radius: 50px; cursor: pointer; font-weight: bold; box-shadow: 0 10px 20px rgba(0,0,0,0.4); z-index: 100; transition: 0.3s; }
+        #history_panel { position: fixed; top: 0; left: -320px; width: 300px; height: 100%; background: #111; z-index: 101; transition: 0.4s; padding: 20px; border-right: 1px solid #333; overflow-y: auto; }
+        #history_panel.open { left: 0; }
+        .video-item { background: #222; padding: 10px; border-radius: 8px; margin-bottom: 10px; border: 1px solid #444; }
+        .video-item img { width: 100%; border-radius: 5px; margin-top: 5px; }
+
+        .suggested-img { width: 100%; border-radius: 10px; margin-top: 8px; border: 1px solid var(--accent); }
+
+        .ramp-entry-box{
+            position:fixed;
+            bottom:120px;
+            left:30px;
+            background:#111;
+            border:1px solid #00e5ff;
+            padding:20px;
+            border-radius:12px;
+            cursor:pointer;
+            z-index:999;
+            transition:0.3s;
+        }
+        .ramp-entry-box:hover{
+            transform:scale(1.05);
+            box-shadow:0 0 15px #00e5ff;
+        }
+
+        #rampFullScreen{
+            position:fixed;
+            top:0;
+            left:0;
+            width:100%;
+            height:100%;
+            background:#000;
+            z-index:2000;
+            display:none;
+            flex-direction:column;
+        }
+
+        .ramp-header{
+            padding:20px;
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            background:#111;
+            border-bottom:1px solid #333;
+        }
+
+        .ramp-stage{
+            flex:1;
+            display:flex;
+            justify-content:center;
+            align-items:center;
+            position:relative;
+            background: radial-gradient(circle, #111 0%, #000 100%);
+        }
+
+        #rampVideo{
+            width:80%;
+            height: 80vh;
+            border-radius:20px;
+            border:1px solid #333;
+            object-fit: cover;
+            transform: scaleX(-1);
+            display: none;
+        }
+
+        #rampCanvas {
+            width: 80%;
+            height: 80vh;
+            border-radius: 20px;
+            border: 1px solid #00e5ff;
+            object-fit: cover;
+            transform: scaleX(-1);
+            background: #000;
+        }
+
+        #ghostVideoOverlay {
+            position: absolute;
+            width: 80%;
+            height: 80vh;
+            object-fit: cover;
+            opacity: 0.4; 
+            pointer-events: none;
+            mix-blend-mode: screen; 
+            filter: brightness(1.2) contrast(1.1);
+            display: none;
+            border-radius: 20px;
+        }
+
+        .style-panel{
+            position:absolute;
+            left:20px;
+            top:100px;
+            background: rgba(10, 10, 10, 0.8);
+            padding:20px;
+            border-radius:10px;
+            border:1px solid #333;
+            backdrop-filter: blur(10px);
+        }
+
+        .style-btn{
+            display:block;
+            margin-bottom:10px;
+            padding:12px;
+            background:#222;
+            border:1px solid #444;
+            color:white;
+            cursor:pointer;
+            width:180px;
+            border-radius:6px;
+            text-align: left;
+            transition: 0.3s;
+        }
+
+        .style-btn:hover{
+            background:#00e5ff;
+            color:black;
+            transform: translateX(5px);
+        }
+
+        .voice-coach{
+            position:absolute;
+            right:20px;
+            top:100px;
+            background: rgba(10, 10, 10, 0.8);
+            padding:20px;
+            border-radius:10px;
+            border:1px solid #333;
+            width:220px;
+            backdrop-filter: blur(10px);
+        }
+
+    </style>
+</head>
+<body>
+    <div class="ramp-entry-box" onclick="openRampCoach()">
+        🚶 AI RAMP WALK TRAINER
+        <br>
+        <small>Click to practice runway walk</small>
+    </div>
+
+    <div id="rampFullScreen">
+        <div class="ramp-header">
+            <h2 style="color:#00e5ff; margin:0;">AI UNIVERSAL RAMP COACH</h2>
+            <button onclick="closeRampCoach()" style="padding:10px 20px; cursor:pointer; background: #ff4757; border:none; color:white; border-radius:5px; font-weight:bold;">EXIT LAB</button>
+        </div>
+
+        <div class="ramp-stage">
+            <video id="rampVideo" autoplay muted></video>
+            <canvas id="rampCanvas"></canvas>
+            <video id="ghostVideoOverlay" loop muted playsinline></video>
+
+            <div class="style-panel">
+                <h4 style="color: var(--accent); margin-top:0;">Style Library</h4>
+                <button class="style-btn" onclick="loadStyle('naomi')">🔥 Naomi Power Walk</button>
+                <button class="style-btn" onclick="loadStyle('pageant')">👑 Pageant Graceful</button>
+                <button class="style-btn" onclick="loadStyle('casual')">🕶️ Casual Chic</button>
+                <button class="style-btn" onclick="loadStyle('pivot')">🔄 Pro Pivot Turn</button>
+            </div>
+
+            <div class="voice-coach">
+                <h4 style="color: var(--gold); margin-top:0;">Live Guidance</h4>
+                <div id="coachText" style="font-size: 0.9rem; line-height: 1.4;">Select a style to begin your practice session...</div>
+                <div id="ramp_sync_score" style="font-size: 2rem; color: var(--accent); font-weight: bold; margin-top: 10px;">0%</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="lab-header">
+        <button style="background: var(--border); color: white; border: 1px solid var(--border); padding: 10px 25px; border-radius: 50px; cursor: pointer; transition: 0.3s;" onclick="window.location.href='/practice'">⬅ Back</button>
+        <h2 style="margin: 0; font-weight: 800; letter-spacing: 2px; color: var(--accent);">MODELING <span style="color:white">//</span> AI LAB</h2>
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <input type="date" id="calendar_check" class="calendar-input" onchange="initProjectEngine(this.value)" style="background: transparent; color: var(--accent); border: 1px solid var(--accent); padding: 8px; border-radius: 10px;">
+            <div style="color: var(--gold); font-weight: bold; font-size: 0.9rem;" id="today_date"></div>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="video-wrapper">
+            <div class="live-tag">LIVE // SENSOR ACTIVE</div>
+            <video id="input_video"></video>
+            <canvas id="output_canvas"></canvas>
+        </div>
+
+        <div class="video-wrapper">
+            <div class="live-tag" style="background: var(--gold); color: black;">REFERENCE POSE</div>
+            <div id="coach_container">
+                <img id="task_image" src="" alt="Pose Reference">
+            </div>
+        </div>
+
+        <div class="stats-panel">
+            <div class="scrollable-content">
+                <h3 style="color: var(--gold); margin: 0 0 15px 0; font-size: 1rem;">📅 TRAINING SCHEDULE</h3>
+                <div id="task_list"></div>
+
+                <div class="stat-card">
+                    <small style="letter-spacing: 1px; color: #aaa;">MATCH ACCURACY</small>
+                    <div id="sync_score" style="font-size: 2.5rem; color: var(--accent); font-weight: 800; margin: 5px 0;">0%</div>
+                    <div class="accuracy-bar"><div class="fill" id="accuracy_fill" style="width: 0%"></div></div>
+                    <div id="posture_status" style="font-size: 0.75rem; margin-top: 8px; color: var(--gold); font-weight: bold;">WAITING FOR POSE...</div>
+                </div>
+            </div>
+
+            <div class="instruction-box" id="coach_speech">Select a task to start session</div>
+
+            <div id="qr_section" style="display:none; padding-top: 10px;">
+                <div id="qrcode" style="display: flex; justify-content: center; background: white; padding: 5px; border-radius: 8px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="chat-widget-container">
+        <div class="ai-stylist-box" id="chat_window">
+            <div class="chat-header">
+                <span>👗 AI FASHION COACH</span>
+                <span style="cursor:pointer" onclick="toggleChat()">✖</span>
+            </div>
+            <div class="chat-messages" id="chat_box">
+                <div class="bot-msg">Hello Charumathi! I'm your professional AI Stylist. Ask me about fashion, acting techniques, or modeling tips!</div>
+            </div>
+            <div class="chat-input-container">
+                <input type="file" id="image_upload" accept="image/*" style="display:none" onchange="handleImageUpload(this)">
+                <button style="background:transparent; border:none; font-size:1.2rem; cursor:pointer" onclick="document.getElementById('image_upload').click()">📎</button>
+                <input type="text" id="user_chat_input" placeholder="Message Coach...">
+                <button style="background:var(--accent); border:none; border-radius:5px; padding:5px 10px; cursor:pointer" onclick="sendFashionQuery()">↑</button>
+            </div>
+        </div>
+        <div class="chat-trigger-btn" onclick="toggleChat()">👗</div>
+    </div>
+
+    <button id="history_btn" onclick="toggleHistory()">📊 VIEW SNAPSHOTS</button>
+
+    <div id="history_panel">
+        <h3 style="color: var(--accent);">POSE HISTORY</h3>
+        <div id="history_list"></div>
+        <button onclick="toggleHistory()" style="background: var(--accent); color: black; border:none; width:100%; padding:12px; margin-top:20px; cursor:pointer; font-weight:bold; border-radius:10px;">Close</button>
+    </div>
+
+    <script>
+        // ✅ CHANGED: Pexels API replaces Unsplash
+        const PEXELS_KEY = 'apzi0UVY7lv5Ow0LOAVo65LbeQmIEccNYvQkrIZD4oHKuw9JkeLBk98V';
+        const GITHUB_TOKEN = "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";
+        const FEEDBACK_URL = "https://docs.google.com/forms/d/e/1FAIpQLScYV1FBFhQuO50HM1dHT02NRyZ4oG_bdZDMPf9DsJ8E_GFa1g/viewform";
+
+        let performanceHistory = [];
+        let completedTasksCount = 0;
+        let activeTask = null;
+        let isEvaluating = false;
+        let pendingBase64Image = null;
+        let rampStream;
+        
+        let dailyTasks = [];
+        let isAutoLooping = false;
+        let detector;
+        let lastAccuracy = 0;
+
+        // ✅ CHANGED: Each task now has a precise Pexels search query
+        // that exactly matches the pose being trained
+        const taskDataset = [
+            { id: 1, title: "Level Shoulders", query: "fashion model straight shoulders standing full body", refTilt: 0.02, desc: "Maintain horizontal alignment." },
+            { id: 2, title: "Vogue Lean", query: "vogue magazine model editorial shoulder tilt pose", refTilt: 0.12, desc: "Slight shoulder tilt." },
+            { id: 3, title: "High Fashion Tilt", query: "high fashion editorial model angular body pose runway", refTilt: 0.18, desc: "Experimental angular posture." },
+            { id: 4, title: "Side Profile", query: "fashion model side profile full body pose studio", refTilt: 0.08, desc: "Professional side stance." },
+            { id: 5, title: "Elegant Hands", query: "fashion model elegant hand placement pose couture", refTilt: 0.05, desc: "Soft and artistic hand placement." },
+            { id: 6, title: "Runway Stop", query: "runway model stop pose end of ramp confident stance", refTilt: 0.03, desc: "Confident stop and stare." },
+            { id: 7, title: "Catalog Pose", query: "clothing catalog model natural standing pose studio white", refTilt: 0.04, desc: "Simple and commercial look." }
+        ];
+
+        async function initAI() {
+            const detectorConfig = { modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING };
+            detector = await poseDetection.createDetector(poseDetection.SupportedModels.MoveNet, detectorConfig);
+            setupCamera();
+        }
+
+        async function setupCamera() {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+            videoElement.srcObject = stream;
+            videoElement.onloadedmetadata = () => {
+                videoElement.play();
+                detectPose();
+            };
+        }
+
+        async function detectPose() {
+            const isRampActive = document.getElementById("rampFullScreen").style.display === "flex";
+            const activeVideo = isRampActive ? document.getElementById("rampVideo") : videoElement;
+
+            if (detector && activeVideo.readyState >= 2) {
+                const poses = await detector.estimatePoses(activeVideo);
+                if (poses.length > 0) {
+                    if (isRampActive) {
+                        handleRampSync(poses[0]);
+                    } else {
+                        processPose(poses[0]);
+                    }
+                }
+            }
+            requestAnimationFrame(detectPose);
+        }
+
+        function processPose(pose) {
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            canvasCtx.drawImage(videoElement, 0, 0, canvasElement.width, canvasElement.height);
+
+            if (activeTask && isEvaluating) {
+                const leftShoulder = pose.keypoints.find(k => k.name === 'left_shoulder');
+                const rightShoulder = pose.keypoints.find(k => k.name === 'right_shoulder');
+
+                if (leftShoulder && rightShoulder && leftShoulder.score > 0.3 && rightShoulder.score > 0.3) {
+                    const tilt = Math.abs(leftShoulder.y - rightShoulder.y) / canvasElement.height;
+                    let acc = 100 - (Math.abs(tilt - activeTask.refTilt) * 450);
+                    acc = Math.max(0, Math.min(100, Math.floor(acc)));
+                    
+                    lastAccuracy = (lastAccuracy * 0.7) + (acc * 0.3);
+                    const finalDisplayAcc = Math.floor(lastAccuracy);
+
+                    document.getElementById('sync_score').innerText = finalDisplayAcc + "%";
+                    document.getElementById('accuracy_fill').style.width = finalDisplayAcc + "%";
+                    
+                    if (finalDisplayAcc > 70) {
+                        document.getElementById('posture_status').innerText = "STAY THERE... ✅";
+                    } else {
+                        document.getElementById('posture_status').innerText = "⚠ ALIGN TO REFERENCE";
+                    }
+                }
+            }
+            canvasCtx.restore();
+        }
+
+        function handleRampSync(pose) {
+            const rampCanvas = document.getElementById("rampCanvas");
+            const ctx = rampCanvas.getContext("2d");
+            const rampVid = document.getElementById("rampVideo");
+
+            rampCanvas.width = rampVid.videoWidth;
+            rampCanvas.height = rampVid.videoHeight;
+
+            ctx.clearRect(0, 0, rampCanvas.width, rampCanvas.height);
+            ctx.drawImage(rampVid, 0, 0, rampCanvas.width, rampCanvas.height);
+
+            drawGlowSkeleton(ctx, pose);
+
+            const ls = pose.keypoints.find(k => k.name === 'left_shoulder');
+            const rs = pose.keypoints.find(k => k.name === 'right_shoulder');
+            
+            if(ls && rs && ls.score > 0.3) {
+                const balance = Math.abs(ls.y - rs.y);
+                const syncScore = Math.max(0, 100 - (balance * 2));
+                document.getElementById("ramp_sync_score").innerText = Math.floor(syncScore) + "%";
+                
+                if(syncScore < 85) {
+                    document.getElementById("coachText").innerText = "Keep your shoulders steady while walking!";
+                } else {
+                    document.getElementById("coachText").innerText = "Perfect rhythm! Maintain this grace.";
+                }
+            }
+        }
+
+        function drawGlowSkeleton(ctx, pose) {
+            ctx.strokeStyle = "#00e5ff";
+            ctx.lineWidth = 4;
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = "#00e5ff";
+
+            const connections = [
+                ['left_shoulder', 'right_shoulder'],
+                ['left_shoulder', 'left_elbow'],
+                ['left_elbow', 'left_wrist'],
+                ['right_shoulder', 'right_elbow'],
+                ['right_elbow', 'right_wrist'],
+                ['left_shoulder', 'left_hip'],
+                ['right_shoulder', 'right_hip'],
+                ['left_hip', 'right_hip'],
+                ['left_hip', 'left_knee'],
+                ['left_knee', 'left_ankle'],
+                ['right_hip', 'right_knee'],
+                ['right_knee', 'right_ankle']
+            ];
+
+            connections.forEach(([p1, p2]) => {
+                const kp1 = pose.keypoints.find(k => k.name === p1);
+                const kp2 = pose.keypoints.find(k => k.name === p2);
+                if (kp1 && kp2 && kp1.score > 0.3 && kp2.score > 0.3) {
+                    ctx.beginPath();
+                    ctx.moveTo(kp1.x, kp1.y);
+                    ctx.lineTo(kp2.x, kp2.y);
+                    ctx.stroke();
+                }
+            });
+        }
+
+        async function startAutoCycle(startIndex) {
+            if(isAutoLooping) return;
+            isAutoLooping = true;
+            
+            for (let i = startIndex; i < dailyTasks.length; i++) {
+                const currentTask = dailyTasks[i];
+                await selectTask(currentTask);
+                await new Promise(resolve => setTimeout(resolve, 4000));
+                
+                const currentFinalScore = document.getElementById('sync_score').innerText;
+                capturePoseSnapshot(currentFinalScore);
+                
+                document.getElementById('task_' + currentTask.id).classList.add('completed');
+                completedTasksCount++;
+                
+                if (i === dailyTasks.length - 1) {
+                    coachTalk("Training sequence complete! Check your history.");
+                    if(completedTasksCount >= 4) document.getElementById('qr_section').style.display = "block";
+                    isAutoLooping = false;
+                }
+            }
+        }
+
+        // ✅ CHANGED: selectTask now uses Pexels API with task-specific query
+        async function selectTask(task) {
+            activeTask = task;
+            isEvaluating = false; 
+            lastAccuracy = 0;
+
+            document.querySelectorAll('.task-card').forEach(c => c.classList.remove('active-task'));
+            const taskEl = document.getElementById(`task_${task.id}`);
+            if(taskEl) taskEl.classList.add('active-task');
+
+            try {
+                // ✅ Pexels API call — searches with task-specific query
+                const res = await fetch(`/get_pose_image?query=${encodeURIComponent(task.query)}`);
+                const data = await res.json();
+
+                if (data.photos && data.photos.length > 0) {
+                    // Pick a random one from top 10 results so it's not always the same
+                    const randomIndex = Math.floor(Math.random() * data.photos.length);
+                    const photo = data.photos[randomIndex];
+                    document.getElementById('task_image').src = photo.src.large;
+                } else {
+                    console.warn("No Pexels results for:", task.query);
+                }
+
+                coachTalk(`New Task: ${task.title}. Hold for 4 seconds.`);
+                setTimeout(() => { isEvaluating = true; }, 1000);
+            } catch (e) { 
+                console.error("Pexels Image Fetch Error", e); 
+                isEvaluating = true; 
+            }
+        }
+
+        function capturePoseSnapshot(score) {
+            const img = canvasElement.toDataURL('image/png');
+            performanceHistory.push({ img, title: activeTask.title, score });
+            const list = document.getElementById('history_list');
+            list.innerHTML = performanceHistory.map(v => `
+                <div class="video-item">
+                    <strong>${v.title} | Score: ${v.score}</strong>
+                    <img src="${v.img}">
+                </div>`).reverse().join('');
+        }
+
+        function initProjectEngine(selectedDate = null) {
+            const dateObj = selectedDate ? new Date(selectedDate) : new Date();
+            document.getElementById('today_date').innerText = dateObj.toDateString();
+            document.getElementById('calendar_check').valueAsDate = dateObj;
+
+            dailyTasks = [...taskDataset].sort(() => 0.5 - Math.random()).slice(0, 4);
+            const container = document.getElementById('task_list');
+            container.innerHTML = "";
+            dailyTasks.forEach((task, index) => {
+                const div = document.createElement('div');
+                div.className = 'task-card';
+                div.id = `task_${task.id}`;
+                div.innerHTML = `<strong>TASK ${index + 1}:</strong> ${task.title}<br><small>${task.desc}</small>`;
+                div.onclick = () => startAutoCycle(index);
+                container.appendChild(div);
+            });
+            
+            document.getElementById("qrcode").innerHTML = "";
+            new QRCode(document.getElementById("qrcode"), { text: FEEDBACK_URL, width: 80, height: 80 });
+        }
+
+        function coachTalk(text) {
+            const speech = new SpeechSynthesisUtterance(text);
+            speech.lang = 'en-US';
+            window.speechSynthesis.speak(speech);
+            document.getElementById('coach_speech').innerText = `"${text}"`;
+        }
+
+        function toggleChat() { document.getElementById('chat_window').style.display = (document.getElementById('chat_window').style.display === 'flex') ? 'none' : 'flex'; }
+        function toggleHistory() { document.getElementById('history_panel').classList.toggle('open'); }
+
+        async function sendFashionQuery(overrideQuery = null) {
+            const input = document.getElementById('user_chat_input');
+            const chatBox = document.getElementById('chat_box');
+            const query = overrideQuery || input.value.trim();
+            if(!query && !pendingBase64Image) return;
+
+            if(!overrideQuery && query) { 
+                chatBox.innerHTML += `<div class="user-msg">${query}</div>`; 
+                input.value = ""; 
+            }
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            try {
+                let systemInstruction = `You are a strict Fashion & Jewelry Consultant. 1. If an image is provided, check if it contains clothing, a person, or fashion items. 2. If the image is NOT related to fashion, politely refuse. 3. Suggest matching jewelry if it is fashion-related.`;
+                let apiMessages;
+                if (pendingBase64Image) {
+                    apiMessages = [{ role: "user", content: [{ type: "text", text: query || "Analyze this outfit." }, { type: "image_url", image_url: { url: `data:image/jpeg;base64,${pendingBase64Image}` } }] }, { role: "system", content: systemInstruction }];
+                } else {
+                    apiMessages = [{ role: "system", content: systemInstruction }, { role: "user", content: query }];
+                }
+
+                const response = await fetch("https://models.inference.ai.azure.com/chat/completions", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${GITHUB_TOKEN}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({ messages: apiMessages, model: "gpt-4o", temperature: 0.7 })
+                });
+
+                const data = await response.json();
+                chatBox.innerHTML += `<div class="bot-msg">${data.choices[0].message.content}</div>`;
+                pendingBase64Image = null;
+            } catch (err) { chatBox.innerHTML += `<div class="bot-msg">Error in connection.</div>`; }
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function handleImageUpload(input) {
+            const file = input.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    pendingBase64Image = e.target.result.split(',')[1];
+                    document.getElementById('chat_box').innerHTML += `<div class="user-msg"><img src="${e.target.result}" style="width:150px; border-radius:10px;"><br><small>Image attached.</small></div>`;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function openRampCoach(){
+            document.getElementById("rampFullScreen").style.display="flex";
+            navigator.mediaDevices.getUserMedia({video:true}).then(stream=>{
+                rampStream=stream;
+                document.getElementById("rampVideo").srcObject=stream;
+            });
+        }
+
+        function closeRampCoach(){
+            document.getElementById("rampFullScreen").style.display="none";
+            if(rampStream) rampStream.getTracks().forEach(track=>track.stop());
+            document.getElementById("ghostVideoOverlay").pause();
+            document.getElementById("ghostVideoOverlay").style.display="none";
+        }
+
+        function loadStyle(style){
+            let ghostVid = document.getElementById("ghostVideoOverlay");
+            ghostVid.style.display = "block";
+            const styles = { naomi: "/static/videos/ramp_style_pro.mp4", pageant: "/static/videos/ramp_style_grace.mp4", casual: "/static/videos/ramp_style_casual.mp4", pivot: "/static/videos/ramp_style_pivot.mp4" };
+            ghostVid.src = styles[style];
+            speakCoach(`${style} mode activated.`);
+            ghostVid.play();
+        }
+
+        function speakCoach(text){
+            document.getElementById("coachText").innerText=text;
+            const speech=new SpeechSynthesisUtterance(text);
+            window.speechSynthesis.speak(speech);
+        }
+
+        const videoElement = document.getElementById('input_video');
+        const canvasElement = document.getElementById('output_canvas');
+        const canvasCtx = canvasElement.getContext('2d');
+
+        window.onload = () => {
+            initProjectEngine();
+            initAI();
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - AI Talent Hub</title>
+    <script src="{{ url_for('static', filename='chart.min.js') }}"></script>
+    <style>
+        :root { --primary: #ffcc00; --bg: #121212; --card: #1e1e1e; --accent: #28a745; }
+        body { background: var(--bg); color: white; font-family: 'Poppins', sans-serif; padding: 40px; margin: 0; }
+        .stat-card { background: var(--card); padding: 25px; border-radius: 12px; border: 1px solid #333; width: 100%; margin-bottom: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background: rgba(255,255,255,0.02); }
+        th, td { padding: 15px; border: 1px solid #333; text-align: left; }
+        th { background: var(--primary); color: black; font-weight: bold; }
+        
+        .status-badge { background: var(--accent); color: white; padding: 5px 10px; border-radius: 4px; font-size: 0.8rem; }
+        .fb-status { background: #00e5ff; color: black; padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; }
+        
+        .logout-btn { position: absolute; top: 40px; right: 40px; background: #ff4757; color: white; padding: 10px 20px; border-radius: 20px; text-decoration: none; font-weight: bold; transition: 0.3s; z-index: 100; }
+        .logout-btn:hover { background: #ff2e44; transform: translateY(-2px); }
+
+        /* Wavy Expanding Box */
+        .stats-sidebar {
+            position: fixed; right: 30px; bottom: 30px;
+            width: 300px; height: 180px;
+            background: #1e1e1e; padding: 20px; border-radius: 25px;
+            border: 2px solid var(--primary); cursor: pointer;
+            transition: all 0.6s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            z-index: 1000; overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+        }
+
+        .stats-sidebar.expanded {
+            width: 80%; height: 500px;
+            bottom: 50%; right: 50%; transform: translate(50%, 50%);
+        }
+
+        .chart-container { width: 100%; height: 85%; position: relative; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+    <a href="/logout" class="logout-btn">Logout 🚪</a>
+    <h2 style="color: var(--primary);">System Administrator Dashboard</h2>
+    <p style="color: #888;">Monitoring Student Performance & AI Analytics</p>
+    
+    <div class="stat-card">
+        <h3>👥 Registered Users</h3>
+        <table>
+            <tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th></tr>
+            {% for email, data in all_users.items() %}
+            <tr>
+                <td>{{ data.name }}</td>
+                <td>{{ email }}</td>
+                <td>{{ data.role | capitalize }}</td>
+                <td><span style="color: var(--accent);">● Active</span></td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="stat-card">
+        <h3>💬 Student Neural Feedbacks</h3>
+        <table>
+            <tr><th>Student</th><th>Feedback Message</th><th>Rating/Level</th><th>Status</th></tr>
+            {% for f in feedbacks %}
+            <tr>
+                <td>{{ f.student_name }}</td>
+                <td style="font-style: italic; color: #ccc;">"{{ f.message }}"</td>
+                <td><span style="color: var(--primary);">{{ f.rating if f.rating else 'N/A' }}</span></td>
+                <td><span class="fb-status">{{ f.status }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="text-align: center; color: #666;">No neural scans received yet.</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="stat-card">
+        <h3>🎬 Recent AI Evaluations</h3>
+        <table>
+            <tr><th>Student</th><th>Module</th><th>Script</th><th>AI Score</th><th>Status</th></tr>
+            {% if submissions %}
+                {% for sub in submissions %}
+                <tr>
+                    <td>{{ sub.student_name }}</td>
+                    <td>{{ sub.module_type }}</td>
+                    <td>{{ sub.script_title }}</td>
+                    <td style="font-weight: bold; color: var(--primary);">{{ sub.ai_score }}%</td>
+                    <td><span class="status-badge">{{ sub.status }}</span></td>
+                </tr>
+                {% endfor %}
+            {% else %}
+                <tr><td colspan="5" style="text-align: center; color: #666;">No submissions yet. AI is waiting for students...</td></tr>
+            {% endif %}
+        </table>
+    </div>
+
+    <div id="statsSection" class="stats-sidebar" onclick="toggleStats()">
+        <h3 style="margin: 0; color: var(--primary); font-size: 1rem;">📈 SYSTEM USAGE TRENDS</h3>
+        <div class="chart-container">
+            <canvas id="usageChart"></canvas>
+        </div>
+        <p id="statsNote" style="text-align: center; font-size: 0.8rem; color: #888; margin-top: 10px;">Click to Expand Deep Analysis</p>
+    </div>
+
+    <script>
+        let myChart = null;
+
+        function toggleStats() {
+            const section = document.getElementById('statsSection');
+            section.classList.toggle('expanded');
+            setTimeout(() => { if(myChart) myChart.resize(); }, 650);
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('usageChart').getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 0, 400);
+            grad.addColorStop(0, 'rgba(255, 204, 0, 0.4)');
+            grad.addColorStop(1, 'rgba(255, 204, 0, 0)');
+
+            myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [{
+                        label: 'AI Performance Analysis',
+                        data: [15, 28, 22, 35, 30, 45, 40],
+                        borderColor: '#ffcc00',
+                        backgroundColor: grad,
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { grid: { color: '#333' }, ticks: { color: '#888' } },
+                        x: { grid: { display: false }, ticks: { color: '#888' } }
+                    },
+                    plugins: { legend: { labels: { color: 'white' } } }
+                }
+            });
+        }
+        window.onload = initChart;
+    </script>
+</body>
+</html>
